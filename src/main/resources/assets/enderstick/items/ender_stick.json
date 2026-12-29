@@ -1,0 +1,31 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui",
+          "ground",
+          "fixed"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "enderstick:item/ender_stick"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:condition",
+      "property": "minecraft:using_item",
+      "on_true": {
+        "type": "minecraft:model",
+        "model": "enderstick:item/ender_stick_guard"
+      },
+      "on_false": {
+        "type": "minecraft:model",
+        "model": "enderstick:item/ender_stick_held"
+      }
+    }
+  }
+}
