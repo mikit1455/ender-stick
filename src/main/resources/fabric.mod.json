@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "enderstick",
-  "version": "1.0.0",
+  "version": "1.4.0",
   "name": "Ender Stick",
   "description": "A stick from the End with switchable abilities.",
   "environment": "*",

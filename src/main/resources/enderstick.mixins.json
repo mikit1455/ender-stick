@@ -8,9 +8,17 @@
     "EnchantmentMixin",
     "EnchantmentScreenHandlerMixin",
     "ItemStackMixin",
-    "PlayerEntityMixin"
+    "PlayerEntityMixin",
+    "BlockDisplayAccessor",
+    "ArrowImpactMixin",
+    "LivingEntityAccessor",
+    "ShapedRecipeMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "client": [
+    "DrawContextMixin",
+    "SniperZoomMixin"
+  ]
 }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "S": "enderstick:ender_stick",
+    "X": "minecraft:diamond_axe"
+  },
+  "pattern": [
+    "SSS",
+    "SXS",
+    "SSS"
+  ],
+  "result": {
+    "id": "enderstick:ender_axe",
+    "count": 1
+  }
+}
