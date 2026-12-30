@@ -21,7 +21,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 /** Эндер кирка, топор и лопата: бур и способность на ПКМ. */
@@ -120,30 +121,44 @@ public class EnderToolItem extends Item implements Ability {
         int size = stack.getOrDefault(EnderStick.DRILL, 0) + 1;
         // в режиме бура прочность тратится вдвое быстрее
         stack.damage(size > 1 ? 2 : 1, miner, EquipmentSlot.MAINHAND);
-        var tag = kind.equals("TREE") ? BlockTags.AXE_MINEABLE
-                : kind.equals("TREASURE") ? BlockTags.SHOVEL_MINEABLE : BlockTags.PICKAXE_MINEABLE;
-        if (drilling || size == 1 || !state.isIn(tag) || !(miner instanceof ServerPlayerEntity player)) return true;
+        if (drilling || size == 1 || !(miner instanceof ServerPlayerEntity player)
+                || !digs(state)) return true;
 
-        boolean flat = Math.abs(player.getPitch()) > 45.0f;
-        Direction forward = player.getHorizontalFacing();
-        Direction right = forward.rotateYClockwise();
-        Direction second = flat ? forward : Direction.UP;
-        int from = size == 3 ? -1 : 0;
-        int to = 1;
+        // в какую грань блока целился игрок и в какое место этой грани
+        Vec3d eye = player.getEyePos();
+        Vec3d end = eye.add(player.getRotationVector().multiply(8.0));
+        Vec3d hit = new Box(pos).raycast(eye, end).orElse(Vec3d.ofCenter(pos));
+        double[] local = {hit.x - pos.getX(), hit.y - pos.getY(), hit.z - pos.getZ()};
+        int face = 0;
+        for (int i = 1; i < 3; i++) {
+            if (Math.abs(local[i] - 0.5) > Math.abs(local[face] - 0.5)) face = i;
+        }
+
+        // 3x3: по блоку в каждую сторону; 2x2: в сторону той половины, куда смотрел
+        int[] from = new int[3];
+        int[] to = new int[3];
+        for (int i = 0; i < 3; i++) {
+            if (i == face) continue;
+            from[i] = size == 3 || local[i] < 0.5 ? -1 : 0;
+            to[i] = size == 3 || local[i] >= 0.5 ? 1 : 0;
+        }
 
         drilling = true;
-        for (int a = from; a <= to; a++) {
-            for (int b = from; b <= to; b++) {
-                // 2x2 копает вправо и вниз от блока
-                BlockPos other = pos.offset(right, a).offset(second, size == 2 && !flat ? -b : b);
-                BlockState otherState = world.getBlockState(other);
-                if (stack.isEmpty() || other.equals(pos) || !otherState.isIn(tag) || otherState.hasBlockEntity()
-                        || otherState.getHardness(world, other) < 0) continue;
-                player.interactionManager.tryBreakBlock(other);
-            }
+        for (BlockPos each : BlockPos.iterate(pos.add(from[0], from[1], from[2]), pos.add(to[0], to[1], to[2]))) {
+            BlockPos other = each.toImmutable();
+            BlockState otherState = world.getBlockState(other);
+            if (stack.isEmpty() || other.equals(pos) || otherState.isAir() || !digs(otherState)
+                    || otherState.hasBlockEntity() || otherState.getHardness(world, other) < 0) continue;
+            player.interactionManager.tryBreakBlock(other);
         }
         drilling = false;
         return true;
+    }
+
+    /** Что берёт бур. Кирка и лопата копают и камень, и землю, чтобы не оставались дыры. */
+    private boolean digs(BlockState state) {
+        if (kind.equals("TREE")) return state.isIn(BlockTags.AXE_MINEABLE);
+        return state.isIn(BlockTags.PICKAXE_MINEABLE) || state.isIn(BlockTags.SHOVEL_MINEABLE);
     }
 
     @Override

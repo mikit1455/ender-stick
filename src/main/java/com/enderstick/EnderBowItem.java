@@ -63,10 +63,12 @@ public class EnderBowItem extends Item implements Ability {
         if (!(user instanceof PlayerEntity player)) return false;
         int mode = mode(stack);
         int used = getMaxUseTime(stack, user) - remainingUseTicks;
-        int draw = mode == 0 ? 12 : mode == 1 ? 50 : mode == 2 ? 15 : 20;
+        // снайпер: полный натяг совпадает с картинкой (1 сек), баланс перезарядкой после выстрела
+        int draw = mode == 0 ? 12 : mode == 2 ? 15 : 20;
         draw = Math.max(4, draw - draw * Math.min(3, LongLevel.quick(stack)) / 5);
         float pull = Math.min(1.0f, used / (float) draw);
         if (pull < (mode == 1 ? 1.0f : 0.3f)) return false;
+        if (mode == 1) Cooldowns.start(player, "BOW", 40);
         if (world instanceof ServerWorld serverWorld) {
             switch (mode) {
                 case 1 -> Arrows.shoot(serverWorld, player, stack, null, 1, 2.5f, 4.5f, 5.0);
