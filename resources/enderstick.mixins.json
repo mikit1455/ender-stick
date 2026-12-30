@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "package": "com.enderstick.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "AnvilScreenHandlerMixin",
+    "EnchantmentHelperMixin",
+    "EnchantmentMixin",
+    "EnchantmentScreenHandlerMixin",
+    "ItemStackMixin",
+    "PlayerEntityMixin",
+    "BlockDisplayAccessor",
+    "ArrowImpactMixin",
+    "LivingEntityAccessor",
+    "ShapedRecipeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "DrawContextMixin",
+    "SniperZoomMixin"
+  ]
+}

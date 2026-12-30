@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "E": "minecraft:ender_eye",
+    "R": "minecraft:end_rod"
+  },
+  "pattern": [
+    "E",
+    "E",
+    "R"
+  ],
+  "result": {
+    "id": "enderstick:ender_stick",
+    "count": 1
+  }
+}

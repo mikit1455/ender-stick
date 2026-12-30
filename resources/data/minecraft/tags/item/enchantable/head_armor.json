@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "enderstick:ender_stick",
+    "enderstick:ender_pickaxe",
+    "enderstick:ender_axe",
+    "enderstick:ender_shovel",
+    "enderstick:ender_hoe",
+    "enderstick:ender_sword",
+    "enderstick:ender_spear",
+    "enderstick:ender_bow",
+    "enderstick:ender_crossbow",
+    "enderstick:ender_trident"
+  ]
+}

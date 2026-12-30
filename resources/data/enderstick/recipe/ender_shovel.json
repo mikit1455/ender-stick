@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "S": "enderstick:ender_stick",
+    "X": "minecraft:diamond_shovel"
+  },
+  "pattern": [
+    "SSS",
+    "SXS",
+    "SSS"
+  ],
+  "result": {
+    "id": "enderstick:ender_shovel",
+    "count": 1
+  }
+}
