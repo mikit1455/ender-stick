@@ -7,7 +7,8 @@ public enum Mode {
     DASH("Dash"),
     REFLECT("Reflect"),
     WIND("Wind Charge"),
-    POTION("Potion");
+    POTION("Potion"),
+    POTION2("Potion II");
 
     public final String title;
 

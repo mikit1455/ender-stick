@@ -28,6 +28,6 @@ public abstract class PlayerEntityMixin {
 
     @ModifyVariable(method = "applyEnchantmentCosts", at = @At("HEAD"), argsOnly = true)
     private int enderstick$extraCost(int levels, ItemStack stack) {
-        return stack.isOf(EnderStick.ITEM) ? levels + EnderStick.surcharge(stack) : levels;
+        return EnderStick.isEnder(stack) ? levels + EnderStick.surcharge(stack) + EnderStick.TABLE_XP : levels;
     }
 }

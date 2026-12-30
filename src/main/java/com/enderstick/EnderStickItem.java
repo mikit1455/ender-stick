@@ -1,5 +1,9 @@
 package com.enderstick;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import net.minecraft.block.BlockState;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
@@ -10,7 +14,9 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.entity.projectile.thrown.SplashPotionEntity;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
@@ -64,11 +70,12 @@ public class EnderStickItem extends Item {
         // Shift + ПКМ: следующий режим
         if (player.isSneaking()) {
             Mode next = Mode.next(stack);
+            Cooldowns.start(player, "LOCK", 100); // 5 секунд после смены режима
             if (!world.isClient()) player.sendMessage(Text.literal("Mode: " + next.title), true);
             return ActionResult.SUCCESS;
         }
 
-        long left = Cooldowns.left(player, mode);
+        long left = Cooldowns.left(player, mode.name());
         if (left > 0) {
             if (!world.isClient()) {
                 player.sendMessage(Text.literal(mode.title + ": " + ((left + 19) / 20) + "s"), true);
@@ -82,7 +89,7 @@ public class EnderStickItem extends Item {
                     ProjectileEntity.spawnWithVelocity(EnderPearlEntity::new, serverWorld,
                             new ItemStack(Items.ENDER_PEARL), player, 0.0f, 1.5f, 1.0f);
                 }
-                Cooldowns.start(player, mode, 600);
+                Cooldowns.start(player, mode.name(), 600);
             }
             case DASH -> {
                 Vec3d dash = player.getRotationVector().normalize().multiply(2.0);
@@ -91,7 +98,7 @@ public class EnderStickItem extends Item {
                 if (player.isOnGround()) player.move(MovementType.SELF, new Vec3d(0.0, 1.2, 0.0));
                 world.playSoundFromEntity(null, player, SoundEvents.ITEM_TRIDENT_RIPTIDE_3.value(),
                         SoundCategory.PLAYERS, 1.0f, 1.0f);
-                Cooldowns.start(player, mode, 100);
+                Cooldowns.start(player, mode.name(), 100);
             }
             case WIND -> {
                 Vec3d v = player.getVelocity();
@@ -106,43 +113,52 @@ public class EnderStickItem extends Item {
             }
             case REFLECT -> {
                 player.setCurrentHand(hand);
-                Cooldowns.start(player, mode, 300);
+                Cooldowns.start(player, mode.name(), 300);
                 return ActionResult.CONSUME;
             }
-            case POTION -> {
-                if (world instanceof ServerWorld serverWorld) drink(stack, serverWorld, player);
-            }
+            case POTION, POTION2 -> throwPotion(stack, world, player, mode);
         }
         stack.damage(1, player, hand == Hand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
         return ActionResult.SUCCESS;
     }
 
-    private void drink(ItemStack stack, ServerWorld world, PlayerEntity player) {
-        PotionContentsComponent potion =
-                stack.getOrDefault(DataComponentTypes.POTION_CONTENTS, PotionContentsComponent.DEFAULT);
-        int cooldown = 0;
-        for (StatusEffectInstance effect : potion.getEffects()) {
-            var type = effect.getEffectType();
-            boolean strong = type.equals(StatusEffects.REGENERATION) || type.equals(StatusEffects.STRENGTH)
-                    || type.equals(StatusEffects.INSTANT_HEALTH) || type.equals(StatusEffects.RESISTANCE);
-            boolean light = type.equals(StatusEffects.SPEED) || type.equals(StatusEffects.JUMP_BOOST)
-                    || type.equals(StatusEffects.NIGHT_VISION) || type.equals(StatusEffects.WATER_BREATHING)
-                    || type.equals(StatusEffects.SLOW_FALLING);
-            // сильные зелья: 5 минут, простые: 2 минуты, остальные: 3 минуты
-            cooldown = Math.max(cooldown, strong ? 6000 : light ? 2400 : 3600);
-            if (type.value().isInstant()) {
-                type.value().applyInstantEffect(world, player, player, player, effect.getAmplifier(), 1.0);
-            } else {
-                int duration = Math.min(effect.getDuration(), strong ? 400 : 1800);
-                player.addStatusEffect(new StatusEffectInstance(type, duration, effect.getAmplifier()));
+    private void throwPotion(ItemStack stack, World world, PlayerEntity player, Mode mode) {
+        List<PotionContentsComponent> all = stack.getOrDefault(EnderStick.POTIONS, List.of());
+        int from = mode == Mode.POTION ? 0 : 5;
+        if (all.size() <= from) return;
+        List<PotionContentsComponent> potions = all.subList(from, Math.min(all.size(), from + 5));
+
+        // время всех зелий складывается и делится на 2
+        int total = 0;
+        Map<RegistryEntry<StatusEffect>, Integer> effects = new LinkedHashMap<>();
+        for (PotionContentsComponent potion : potions) {
+            int longest = 0;
+            for (StatusEffectInstance effect : potion.getEffects()) {
+                longest = Math.max(longest, effect.getDuration());
+                effects.merge(effect.getEffectType(), effect.getAmplifier(), Math::max);
             }
+            total += longest;
         }
-        if (cooldown > 0) Cooldowns.start(player, Mode.POTION, cooldown);
+
+        if (world instanceof ServerWorld serverWorld) {
+            PotionContentsComponent mix = PotionContentsComponent.DEFAULT;
+            for (var entry : effects.entrySet()) {
+                int duration = entry.getKey().value().isInstant() ? 1 : Math.max(1, total / 2);
+                mix = mix.with(new StatusEffectInstance(entry.getKey(), duration, entry.getValue()));
+            }
+            ItemStack splash = new ItemStack(Items.SPLASH_POTION);
+            splash.set(DataComponentTypes.POTION_CONTENTS, mix);
+            SplashPotionEntity thrown = new SplashPotionEntity(serverWorld, player, splash);
+            thrown.setVelocity(0.0, -1.0, 0.0, 0.6f, 0.0f); // под ноги
+            ProjectileEntity.spawn(thrown, serverWorld, splash);
+        }
+        // 2 минуты за каждое зелье, максимум 10
+        Cooldowns.start(player, mode.name(), 2400 * potions.size());
     }
 
     @Override
     public void postDamageEntity(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (attacker.fallDistance > 1.5) attacker.fallDistance = 0;
+        if (attacker.fallDistance > 1.5 && EnderStick.level(stack, Enchantments.DENSITY) > 0) attacker.fallDistance = 0;
         stack.damage(1, attacker, EquipmentSlot.MAINHAND);
     }
 

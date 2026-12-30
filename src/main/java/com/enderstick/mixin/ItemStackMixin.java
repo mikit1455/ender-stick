@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ItemStackMixin {
     @Inject(method = "isEnchantable", at = @At("HEAD"), cancellable = true)
     private void enderstick$alwaysEnchantable(CallbackInfoReturnable<Boolean> cir) {
-        if (((ItemStack) (Object) this).isOf(EnderStick.ITEM)) cir.setReturnValue(true);
+        if (EnderStick.isEnder((ItemStack) (Object) this)) cir.setReturnValue(true);
     }
 }

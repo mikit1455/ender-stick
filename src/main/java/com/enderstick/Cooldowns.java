@@ -22,14 +22,28 @@ public final class Cooldowns {
         return player.getEntityWorld().getTime();
     }
 
-    /** Сколько тиков ещё ждать. */
-    public static long left(PlayerEntity player, Mode mode) {
-        long left = READY.getOrDefault(key(player) + mode, 0L) - now(player);
-        return left > 6000 ? 0 : Math.max(0, left); // защита при смене мира
+    private static final Map<String, Integer> TOTAL = new HashMap<>();
+
+    private static long raw(PlayerEntity player, String id) {
+        long left = READY.getOrDefault(key(player) + id, 0L) - now(player);
+        return left > 12000 ? 0 : Math.max(0, left); // защита при смене мира
     }
 
-    public static void start(PlayerEntity player, Mode mode, int ticks) {
-        READY.put(key(player) + mode, now(player) + ticks);
+    /** Сколько тиков ещё ждать, с учётом паузы после смены режима. */
+    public static long left(PlayerEntity player, String id) {
+        return Math.max(raw(player, id), raw(player, "LOCK"));
+    }
+
+    /** Доля оставшейся перезарядки от 0 до 1, для полоски на предмете. */
+    public static float progress(PlayerEntity player, String id) {
+        String used = raw(player, id) >= raw(player, "LOCK") ? id : "LOCK";
+        int total = TOTAL.getOrDefault(key(player) + used, 0);
+        return total <= 0 ? 0.0f : Math.min(1.0f, raw(player, used) / (float) total);
+    }
+
+    public static void start(PlayerEntity player, String id, int ticks) {
+        READY.put(key(player) + id, now(player) + ticks);
+        TOTAL.put(key(player) + id, ticks);
     }
 
     /** Три прыжка подряд, потом перезарядка 10 секунд. */
@@ -40,10 +54,14 @@ public final class Cooldowns {
         LAST_JUMP.put(key, time);
         FALL.put(player.getUuid().toString(), time + 200);
         if (count >= 3) {
-            start(player, Mode.WIND, 200);
+            start(player, Mode.WIND.name(), 200);
             count = 0;
         }
         JUMPS.put(key, count);
+    }
+
+    public static void protectFall(PlayerEntity player, int ticks) {
+        FALL.put(player.getUuid().toString(), now(player) + ticks);
     }
 
     public static boolean isFallProtected(PlayerEntity player) {

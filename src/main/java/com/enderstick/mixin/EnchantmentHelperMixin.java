@@ -21,7 +21,7 @@ public abstract class EnchantmentHelperMixin {
     private static final String ATTRIBUTES = "applyAttributeModifiers(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/EquipmentSlot;Ljava/util/function/BiConsumer;)V";
 
     private static boolean enderstick$held(ItemStack stack, EquipmentSlot slot) {
-        return slot == EquipmentSlot.MAINHAND && stack.isOf(EnderStick.ITEM);
+        return slot == EquipmentSlot.MAINHAND && EnderStick.isEnder(stack);
     }
 
     @Inject(method = EACH, at = @At("HEAD"))

@@ -9,6 +9,8 @@ import net.minecraft.enchantment.EnchantmentLevelEntry;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.text.Text;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -19,6 +21,7 @@ import net.minecraft.util.math.random.Random;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -35,7 +38,7 @@ public abstract class EnchantmentScreenHandlerMixin {
     @Inject(method = "generateEnchantments", at = @At("HEAD"), cancellable = true)
     private void enderstick$anyEnchantment(DynamicRegistryManager registries, ItemStack stack, int slot, int level,
                                           CallbackInfoReturnable<List<EnchantmentLevelEntry>> cir) {
-        if (!stack.isOf(EnderStick.ITEM)) return;
+        if (!EnderStick.isEnder(stack)) return;
         random.setSeed(seed.get() + slot);
 
         List<RegistryEntry<Enchantment>> pool = new ArrayList<>();
@@ -60,11 +63,36 @@ public abstract class EnchantmentScreenHandlerMixin {
     @Inject(method = "onContentChanged", at = @At("TAIL"))
     private void enderstick$raiseCost(Inventory changed, CallbackInfo ci) {
         ItemStack stack = inventory.getStack(0);
-        if (changed != inventory || !stack.isOf(EnderStick.ITEM)) return;
+        if (changed != inventory || !EnderStick.isEnder(stack)) return;
         if (context.get((world, pos) -> true).isEmpty()) return; // только сервер
         for (int i = 0; i < 3; i++) {
-            if (enchantmentPower[i] > 0) enchantmentPower[i] += EnderStick.surcharge(stack);
+            if (enchantmentPower[i] > 0) enchantmentPower[i] += EnderStick.surcharge(stack) + EnderStick.TABLE_XP;
         }
         ((EnchantmentScreenHandler) (Object) this).sendContentUpdates();
+    }
+
+    @Unique private int enderstick$lapisBefore;
+
+    // эндер вещам нужно много лазурита
+    @Inject(method = "onButtonClick", at = @At("HEAD"), cancellable = true)
+    private void enderstick$needLapis(PlayerEntity player, int id, CallbackInfoReturnable<Boolean> cir) {
+        enderstick$lapisBefore = inventory.getStack(1).getCount();
+        if (id < 0 || id > 2 || !EnderStick.isEnder(inventory.getStack(0)) || player.isInCreativeMode()) return;
+        if (enderstick$lapisBefore < EnderStick.lapis(id)) {
+            if (!player.getEntityWorld().isClient()) {
+                player.sendMessage(Text.literal("Need " + EnderStick.lapis(id) + " Lapis Lazuli"), true);
+            }
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "onButtonClick", at = @At("RETURN"))
+    private void enderstick$takeLapis(PlayerEntity player, int id, CallbackInfoReturnable<Boolean> cir) {
+        ItemStack lapis = inventory.getStack(1);
+        // ваниль уже забрала id + 1, добираем остальное только если зачарование прошло
+        if (!cir.getReturnValueZ() || player.isInCreativeMode() || !EnderStick.isEnder(inventory.getStack(0))
+                || lapis.getCount() >= enderstick$lapisBefore) return;
+        lapis.decrement(EnderStick.lapis(id) - (id + 1));
+        inventory.markDirty();
     }
 }
